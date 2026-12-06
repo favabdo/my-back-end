@@ -30,6 +30,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
     public DbSet<StoreSettings> StoreSettingsList => Set<StoreSettings>();
     public DbSet<LoginAccount> LoginAccounts => Set<LoginAccount>();
+    public DbSet<AdminAccount> AdminAccounts => Set<AdminAccount>();
     public DbSet<UserAddress> UserAddresses => Set<UserAddress>();
     public DbSet<StockOverride> StockOverrides => Set<StockOverride>();
     public DbSet<AnalyticsSearch> AnalyticsSearches => Set<AnalyticsSearch>();
@@ -188,6 +189,20 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
         builder.Entity<LoginAccount>(e =>
         {
             e.ToTable("Ec_LoginAccounts");
+            e.HasKey(a => a.Id);
+            e.Property(a => a.Id).UseIdentityColumn(1, 1);
+            e.HasIndex(a => a.NormalizedEmail).IsUnique();
+            e.Property(a => a.Email).HasMaxLength(256);
+            e.Property(a => a.NormalizedEmail).HasMaxLength(256);
+            e.Property(a => a.AuthProvider).HasMaxLength(32);
+            e.Property(a => a.GoogleSubject).HasMaxLength(128);
+            e.Property(a => a.FullName).HasMaxLength(200);
+            e.Property(a => a.Phone).HasMaxLength(32);
+        });
+        builder.Entity<AdminAccount>(e =>
+        {
+            // Separate admin accounts table: the same e-mail may also exist in Ec_LoginAccounts.
+            e.ToTable("Ec_Admin");
             e.HasKey(a => a.Id);
             e.Property(a => a.Id).UseIdentityColumn(1, 1);
             e.HasIndex(a => a.NormalizedEmail).IsUnique();

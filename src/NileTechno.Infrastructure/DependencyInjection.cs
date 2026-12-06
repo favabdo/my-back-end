@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddSingleton<IDateTime, DateTimeService>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<ILoginAccountStore, LoginAccountStore>();
+        services.AddScoped<IAdminAccountStore, AdminAccountStore>();
         services.AddScoped<ILoginSecretHasher, LoginSecretHasher>();
         services.AddSingleton<IAdminRoleProvider, AdminRoleProvider>();
         services.AddScoped<IAuthSessionService, AuthSessionService>();

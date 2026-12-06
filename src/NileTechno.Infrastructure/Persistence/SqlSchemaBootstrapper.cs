@@ -23,6 +23,7 @@ public class SqlSchemaBootstrapper : ISqlSchemaBootstrapper
 
         await EnsureIdentityAsync(connection, cancellationToken);
         await EnsureLoginAccountsAsync(connection, cancellationToken);
+        await EnsureAdminAccountsAsync(connection, cancellationToken);
         await EnsureBusinessTablesAsync(connection, cancellationToken);
     }
 
@@ -522,6 +523,79 @@ public class SqlSchemaBootstrapper : ISqlSchemaBootstrapper
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = sql;
         await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Separate admin accounts table. It has exactly the same columns as Ec_LoginAccounts
+    /// so one e-mail can hold a normal customer account and an admin account at once.
+    /// </summary>
+    private async Task EnsureAdminAccountsAsync(SqlConnection connection, CancellationToken cancellationToken)
+    {
+        const string table = "Ec_Admin";
+
+        if (!await TableExistsAsync(connection, table, cancellationToken))
+        {
+            _logger.LogInformation("Creating table dbo.{Table}", table);
+            await ExecuteAsync(connection, """
+                CREATE TABLE dbo.Ec_Admin (
+                    Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Ec_Admin PRIMARY KEY,
+                    Email nvarchar(256) NOT NULL,
+                    NormalizedEmail nvarchar(256) NOT NULL,
+                    PasswordHash nvarchar(max) NOT NULL,
+                    AuthProvider nvarchar(32) NOT NULL,
+                    GoogleSubject nvarchar(128) NULL,
+                    GoogleSignInToken nvarchar(max) NULL,
+                    FullName nvarchar(200) NOT NULL,
+                    EmailConfirmed bit NOT NULL CONSTRAINT DF_Ec_Admin_EmailConfirmed DEFAULT (0),
+                    IsBlocked bit NOT NULL CONSTRAINT DF_Ec_Admin_IsBlocked DEFAULT (0),
+                    BlockedAt datetime2 NULL,
+                    LoyaltyPoints int NOT NULL CONSTRAINT DF_Ec_Admin_LoyaltyPoints DEFAULT (0),
+                    Phone nvarchar(32) NULL,
+                    RefreshToken nvarchar(max) NULL,
+                    RefreshTokenExpiresAtUtc datetime2 NULL,
+                    LastLoginAt datetime2 NULL,
+                    CreatedAt datetime2 NOT NULL CONSTRAINT DF_Ec_Admin_CreatedAt DEFAULT (SYSUTCDATETIME()),
+                    UpdatedAt datetime2 NULL
+                );
+                CREATE UNIQUE INDEX IX_Ec_Admin_NormalizedEmail
+                    ON dbo.Ec_Admin (NormalizedEmail);
+                CREATE UNIQUE INDEX IX_Ec_Admin_GoogleSubject
+                    ON dbo.Ec_Admin (GoogleSubject)
+                    WHERE GoogleSubject IS NOT NULL;
+                """, cancellationToken);
+            return;
+        }
+
+        _logger.LogInformation("Table dbo.{Table} already exists; checking missing columns only", table);
+
+        await EnsureColumnAsync(connection, table, "Email", "nvarchar(256) NOT NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "NormalizedEmail", "nvarchar(256) NOT NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "PasswordHash", "nvarchar(max) NOT NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "AuthProvider", "nvarchar(32) NOT NULL CONSTRAINT DF_Ec_Admin_AuthProvider DEFAULT ('Password')", cancellationToken);
+        await EnsureColumnAsync(connection, table, "GoogleSubject", "nvarchar(128) NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "GoogleSignInToken", "nvarchar(max) NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "FullName", "nvarchar(200) NOT NULL CONSTRAINT DF_Ec_Admin_FullName DEFAULT ('')", cancellationToken);
+        await EnsureColumnAsync(connection, table, "EmailConfirmed", "bit NOT NULL CONSTRAINT DF_Ec_Admin_EmailConfirmed DEFAULT (0)", cancellationToken);
+        await EnsureColumnAsync(connection, table, "IsBlocked", "bit NOT NULL CONSTRAINT DF_Ec_Admin_IsBlocked DEFAULT (0)", cancellationToken);
+        await EnsureColumnAsync(connection, table, "BlockedAt", "datetime2 NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "LoyaltyPoints", "int NOT NULL CONSTRAINT DF_Ec_Admin_LoyaltyPoints DEFAULT (0)", cancellationToken);
+        await EnsureColumnAsync(connection, table, "Phone", "nvarchar(32) NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "RefreshToken", "nvarchar(max) NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "RefreshTokenExpiresAtUtc", "datetime2 NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "LastLoginAt", "datetime2 NULL", cancellationToken);
+        await EnsureColumnAsync(connection, table, "CreatedAt", "datetime2 NOT NULL CONSTRAINT DF_Ec_Admin_CreatedAt DEFAULT (SYSUTCDATETIME())", cancellationToken);
+        await EnsureColumnAsync(connection, table, "UpdatedAt", "datetime2 NULL", cancellationToken);
+
+        await EnsureIndexAsync(connection, table, "IX_Ec_Admin_NormalizedEmail", """
+            CREATE UNIQUE INDEX IX_Ec_Admin_NormalizedEmail
+                ON dbo.Ec_Admin (NormalizedEmail);
+            """, cancellationToken);
+
+        await EnsureIndexAsync(connection, table, "IX_Ec_Admin_GoogleSubject", """
+            CREATE UNIQUE INDEX IX_Ec_Admin_GoogleSubject
+                ON dbo.Ec_Admin (GoogleSubject)
+                WHERE GoogleSubject IS NOT NULL;
+            """, cancellationToken);
     }
 
     private async Task EnsureBusinessTablesAsync(SqlConnection connection, CancellationToken cancellationToken)
