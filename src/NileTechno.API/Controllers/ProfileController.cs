@@ -10,11 +10,13 @@ namespace NileTechno.API.Controllers;
 public class ProfileController : ApiControllerBase
 {
     private readonly IApplicationDbContext _db;
+    private readonly ILoginSecretHasher _hasher;
     private readonly ICurrentUserService _currentUser;
 
-    public ProfileController(IApplicationDbContext db, ICurrentUserService currentUser)
+    public ProfileController(IApplicationDbContext db, ILoginSecretHasher hasher, ICurrentUserService currentUser)
     {
         _db = db;
+        _hasher = hasher;
         _currentUser = currentUser;
     }
 
@@ -46,6 +48,10 @@ public class ProfileController : ApiControllerBase
         if (account is null)
             return NotFound(new { error = "الحساب غير موجود" });
 
+        // كلمة المرور الحالية بتتأكد على السيرفر قبل حفظ البيانات (ولو مش مبعوتة بنعدي)
+        if (!string.IsNullOrWhiteSpace(body.CurrentPassword) && !_hasher.Verify(account, body.CurrentPassword))
+            return BadRequest(new { error = "كلمة المرور الحالية غير صحيحة." });
+
         if (body.FullName is not null)
             account.FullName = body.FullName.Trim();
         if (body.Phone is not null)
@@ -68,4 +74,5 @@ public class UpdateProfileRequest
 {
     public string? FullName { get; set; }
     public string? Phone { get; set; }
+    public string? CurrentPassword { get; set; }
 }

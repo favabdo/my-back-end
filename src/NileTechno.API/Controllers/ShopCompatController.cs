@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,73 @@ public class ShopCompatController : ApiControllerBase
         }));
     }
 
+    /// <summary>منتجات السلايدر اللي الأدمن اختارها — عام للزوار عشان تظهر في البانر.</summary>
+    [HttpGet("featured-products")]
+    public async Task<IActionResult> GetFeaturedProducts(CancellationToken ct)
+    {
+        var settings = await _db.StoreSettingsList.AsNoTracking().FirstOrDefaultAsync(ct);
+        return Ok(ReadFeaturedIds(settings?.ExtraJson));
+    }
+
+    [Authorize(Roles = "Admin,MainAdmin")]
+    [HttpPut("featured-products")]
+    public async Task<IActionResult> SaveFeaturedProducts([FromBody] FeaturedProductsRequest body, CancellationToken ct)
+    {
+        var ids = (body.Ids ?? new List<string>())
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim())
+            .Distinct()
+            .ToList();
+
+        var settings = await _db.StoreSettingsList.FirstOrDefaultAsync(ct);
+        if (settings is null)
+        {
+            settings = new StoreSettings();
+            _db.StoreSettingsList.Add(settings);
+        }
+
+        // بنحفظ الأرقام جوه ExtraJson مع الاحتفاظ بأي إعدادات تانية موجودة
+        JsonObject root;
+        try
+        {
+            root = string.IsNullOrWhiteSpace(settings.ExtraJson)
+                ? new JsonObject()
+                : JsonNode.Parse(settings.ExtraJson) as JsonObject ?? new JsonObject();
+        }
+        catch
+        {
+            root = new JsonObject();
+        }
+
+        var array = new JsonArray();
+        foreach (var id in ids) array.Add(id);
+        root["featuredProductIds"] = array;
+
+        settings.ExtraJson = root.ToJsonString();
+        settings.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+
+        return Ok(new { success = true, ids });
+    }
+
+    private static List<string> ReadFeaturedIds(string? extraJson)
+    {
+        if (string.IsNullOrWhiteSpace(extraJson)) return new List<string>();
+        try
+        {
+            var root = JsonNode.Parse(extraJson) as JsonObject;
+            if (root?["featuredProductIds"] is not JsonArray array) return new List<string>();
+            return array
+                .Select(node => node?.ToString() ?? "")
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .ToList();
+        }
+        catch
+        {
+            return new List<string>();
+        }
+    }
+
     [HttpGet("admin/config")]
     public async Task<IActionResult> AdminConfig(CancellationToken ct)
     {
@@ -90,6 +158,11 @@ public class ShopCompatController : ApiControllerBase
         await _db.SaveChangesAsync(ct);
         return Ok(new { success = true });
     }
+}
+
+public class FeaturedProductsRequest
+{
+    public List<string>? Ids { get; set; }
 }
 
 public class StoreSettingsRequest
