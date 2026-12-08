@@ -199,8 +199,20 @@ public class OrdersCompatController : ApiControllerBase
         if (order is null)
             return NotFound(new { error = "الطلب غير موجود" });
 
+        var targetStatus = ParseStatus(body.NewStatus);
+
+        // الإلغاء إجراء حساس: لازم باسورد الأدمن في الهيدر قبل ما الحالة تتغير في الداتا بيز.
+        if (targetStatus == OrderStatus.Canceled)
+        {
+            var cancelPassword = Request.Headers["X-Admin-Password"].FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(cancelPassword))
+                return BadRequest(new { error = "اكتب باسورد الأدمن لتأكيد إلغاء الطلب" });
+            if (!await AdminPasswordIsValidAsync(cancelPassword.Trim(), ct))
+                return StatusCode(403, new { error = "باسورد الأدمن غير صحيح" });
+        }
+
         var previousStatus = order.Status;
-        order.Status = ParseStatus(body.NewStatus);
+        order.Status = targetStatus;
         if (!string.IsNullOrWhiteSpace(body.CancelReason))
             order.CancelReason = body.CancelReason;
 
@@ -494,7 +506,8 @@ public class OrdersCompatController : ApiControllerBase
             "PACKED" or "READY" => OrderStatus.Packed,
             "SHIPPED" or "INTRANSIT" => OrderStatus.Shipped,
             "OUTFORDELIVERY" => OrderStatus.OutForDelivery,
-            "DELIVERED" => OrderStatus.Delivered,
+            // "تم الإقفال" in the admin panel is the same final state as delivered in the database.
+            "DELIVERED" or "COMPLETED" or "CLOSED" or "DONE" or "FINISHED" => OrderStatus.Delivered,
             "CANCELED" or "CANCELLED" => OrderStatus.Canceled,
             "REFUNDED" => OrderStatus.Refunded,
             _ => OrderStatus.Pending
