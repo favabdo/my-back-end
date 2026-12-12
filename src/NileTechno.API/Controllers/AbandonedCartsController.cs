@@ -58,6 +58,7 @@ public class AbandonedCartsController : ApiControllerBase
 
         var cart = new AbandonedCart
         {
+            UpdatedAt = DateTime.UtcNow,
             UserId = key,
             CustomerName = body.CustomerName ?? "زائر المتجر",
             CustomerPhone = body.CustomerPhone,
@@ -112,15 +113,19 @@ public class AbandonedCartsController : ApiControllerBase
             governorate = a.Governorate,
             total = a.Total,
             createdAt = a.CreatedAt,
+            updatedAt = a.UpdatedAt,
             items = a.Items.Select(i => new { name = i.ProductName, price = i.Price, quantity = i.Quantity, image = i.Image })
         }));
     }
 
     [Authorize(Roles = "Admin,MainAdmin")]
-    [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
-        var cart = await _db.AbandonedCarts.FirstOrDefaultAsync(a => a.Id == id, ct);
+        // بيوصل من شاشة الأدمن كـ Guid، ومن المتجر بعد إتمام الطلب كـ مفتاح الزائر/الحساب
+        var cart = await _db.AbandonedCarts.FirstOrDefaultAsync(
+            a => a.Id.ToString() == id || a.UserId == id,
+            ct);
         if (cart is null)
             return NotFound(new { error = "العربة غير موجودة" });
 
