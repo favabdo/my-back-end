@@ -72,6 +72,21 @@ public class CustomReviewsController : ApiControllerBase
         return Ok(new { success = true });
     }
 
+    // إخفاء التقييم من المتجر بعد نشره (يرجع بالـ approve تاني)
+    [Authorize(Roles = "Admin,MainAdmin")]
+    [HttpPost("{id}/unapprove")]
+    public async Task<IActionResult> Unapprove(string id, CancellationToken ct)
+    {
+        var review = await FindAsync(id, ct);
+        if (review is null)
+            return NotFound(new { error = "التقييم المطلوب غير موجود" });
+
+        review.Approved = false;
+        review.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return Ok(new { success = true });
+    }
+
     [Authorize(Roles = "Admin,MainAdmin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)

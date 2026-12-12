@@ -64,6 +64,7 @@ public static class DependencyInjection
         services.AddScoped<ItemStockQuery>();
         services.AddScoped<EcProductCatalogQuery>();
         services.AddScoped<IItemStockQuery>(sp => sp.GetRequiredService<EcProductCatalogQuery>());
+        services.AddScoped<ICatalogAdminQuery, EcCatalogAdminQuery>();
 
         services.AddScoped<IErpSalesPostingService, ErpSalesPostingService>();
         services.AddScoped<CartStore>();

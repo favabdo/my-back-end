@@ -1345,6 +1345,22 @@ paths:
               schema: { $ref: '#/components/schemas/SuccessResponse' }
         '403': { description: Admin required }
 
+  /api/custom-reviews/{id}/unapprove:
+    post:
+      tags: [Reviews]
+      summary: Hide a published review again
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Hidden
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '403': { description: Admin required }
+        '404': { description: Review not found }
+
   /api/custom-reviews/{id}:
     delete:
       tags: [Reviews]
