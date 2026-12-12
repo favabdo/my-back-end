@@ -112,8 +112,12 @@ public class AbandonedCartsController : ApiControllerBase
             customerEmail = a.CustomerEmail,
             governorate = a.Governorate,
             total = a.Total,
-            createdAt = a.CreatedAt,
-            updatedAt = a.UpdatedAt,
+            // القيم مخزنة UTC في الداتابيز، وبترجع من SQL بـ Kind = Unspecified،
+            // فالـ JSON كان يخرج من غير "Z" والواجهة تقراه كوقت محلي (فرق ساعتين).
+            createdAt = DateTime.SpecifyKind(a.CreatedAt, DateTimeKind.Utc),
+            updatedAt = a.UpdatedAt.HasValue
+                ? DateTime.SpecifyKind(a.UpdatedAt.Value, DateTimeKind.Utc)
+                : (DateTime?)null,
             items = a.Items.Select(i => new { name = i.ProductName, price = i.Price, quantity = i.Quantity, image = i.Image })
         }));
     }
